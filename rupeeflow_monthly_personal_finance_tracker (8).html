@@ -1,0 +1,2212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RupeeFlow" />
+  <title>RupeeFlow — Monthly Personal Finance Tracker (INR)</title>
+  <link id="pwaManifestLink" rel="manifest" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js for Visualizations -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- Google Identity Services (OAuth2 Token Client for Google Drive API) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    // Configure Tailwind theme fonts and brand color palette
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#4f46e5',
+              600: '#4338ca',
+              700: '#3730a3',
+              900: '#1e1b4b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Base typography and touch behavior */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast / Notification Banner (Replaces alert) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Confirmation Modal (Replaces window.confirm) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 transform transition-all">
+      <div class="flex items-start gap-3">
+        <div class="p-2.5 rounded-xl bg-amber-50 text-amber-600 shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Confirm Action</h3>
+          <p id="confirmMessage" class="text-sm text-slate-600 mt-1">Are you sure you want to proceed?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          Cancel
+        </button>
+        <button id="confirmOkBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install App Instructions Modal (Android / iOS / Laptop) -->
+  <div id="installGuideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-md w-full p-6">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-xl shadow-md shadow-indigo-200">
+            ₹
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Install RupeeFlow App</h3>
+            <p class="text-xs text-slate-500">Add to Home Screen / Desktop (No App Store needed)</p>
+          </div>
+        </div>
+        <button id="closeInstallGuideBtn" type="button" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="nativePromptSection" class="hidden mt-5 p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
+        <p class="text-xs font-semibold text-indigo-900 mb-2">One-Tap Install Available on This Device</p>
+        <button id="triggerNativeInstallBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Install RupeeFlow Now</span>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-3 text-xs text-slate-600">
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <p class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span>Android (Chrome / Edge)</span>
+          </p>
+          <p>1. Tap the <strong>⋮ Menu</strong> icon in the top-right corner.<br/>2. Tap <strong>"Install app"</strong> or <strong>"Add to Home screen"</strong>.</p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <p class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5 text-indigo-600"></i>
+            <span>iPhone / iPad (Safari)</span>
+          </p>
+          <p>1. Tap the <strong>Share</strong> icon (<span class="font-mono">⍗</span>) at the bottom of Safari.<br/>2. Scroll down and tap <strong>"Add to Home Screen"</strong>.<br/>3. Tap <strong>Add</strong> in the top-right corner.</p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <p class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+            <i data-lucide="laptop" class="w-3.5 h-3.5 text-sky-600"></i>
+            <span>Laptop / Desktop (Chrome / Edge)</span>
+          </p>
+          <p>Click the <strong>Install icon (⊕ / 🖥️)</strong> on the right side of your browser's address bar, or open browser menu → <strong>Save and share → Install RupeeFlow</strong>.</p>
+        </div>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <button id="doneInstallGuideBtn" type="button" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Drive Cloud Storage Setup & Sync Modal -->
+  <div id="driveSetupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <i data-lucide="hard-drive" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Google Drive Storage Sync</h3>
+            <p class="text-xs text-slate-500">Auto-saves &amp; overwrites <code class="font-mono text-slate-700">RupeeFlow_Data.json</code> on every login &amp; update</p>
+          </div>
+        </div>
+        <button id="closeDriveModalBtn" type="button" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Connection Status Card -->
+      <div id="driveStatusBanner" class="mt-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p id="driveModalStatusTitle" class="text-xs font-bold text-slate-900">Not Connected to Google Drive</p>
+          <p id="driveModalStatusSub" class="text-[11px] text-slate-500 truncate mt-0.5">Configure your Google Client ID below to auto-save on login &amp; updates.</p>
+        </div>
+        <span id="driveModalStatusPill" class="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Local Mode</span>
+      </div>
+
+      <!-- Client ID Input Form -->
+      <form id="driveConfigForm" class="mt-4 space-y-3">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Google OAuth 2.0 Web Client ID</label>
+          <input
+            type="text"
+            id="googleClientIdInput"
+            placeholder="1234567890-abcdefg.apps.googleusercontent.com"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+          />
+          <p class="text-[11px] text-slate-400 mt-1">
+            Your Authorized JavaScript Origin URL (add this exact URL in Google Cloud): <br/>
+            <code id="currentOriginDisplay" class="font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded select-all"></code>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+            <span>Save Client ID &amp; Connect Drive</span>
+          </button>
+          <button id="driveManualPullBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Sync &amp; Save .json Now</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Optional Local Auto-Download .json Toggle -->
+      <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold text-slate-800">Also Auto-Download Local .json Copy</p>
+          <p class="text-[11px] text-slate-500">Optional local browser download of <code class="font-mono">RupeeFlow_Data.json</code> in addition to Google Drive</p>
+        </div>
+        <input type="checkbox" id="autoDownloadJsonToggle" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 cursor-pointer" />
+      </div>
+
+      <!-- Step-by-Step GitHub Pages + Google Drive Setup Guide -->
+      <div class="mt-5 pt-4 border-t border-slate-100">
+        <p class="text-xs font-bold text-slate-900 mb-2">GitHub Pages + Google Drive Setup (One-time):</p>
+        <ol class="space-y-1.5 text-[11px] text-slate-600 list-decimal list-inside leading-relaxed bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70">
+          <li>Open <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 font-semibold underline">Google Cloud Console</a> → enable <strong>Google Drive API</strong>.</li>
+          <li>Go to <strong>Google Auth Platform → Audience</strong> → add your Gmail under <strong>Test users</strong>.</li>
+          <li>Go to <strong>Clients → + Create client</strong> → choose <strong>Web application</strong>.</li>
+          <li>Under <strong>Authorized JavaScript origins</strong>, paste the Origin URL shown above (e.g. <code class="font-mono">https://username.github.io</code>) and click <strong>Create</strong>.</li>
+          <li>Paste your <strong>Client ID</strong> (<code class="font-mono">.apps.googleusercontent.com</code>) above and click <strong>Save Client ID &amp; Connect Drive</strong>.</li>
+        </ol>
+      </div>
+
+      <!-- Manual JSON Backup / Restore Fallback -->
+      <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[11px] font-medium text-slate-500">Manual File Backup (.json):</span>
+        <div class="flex items-center gap-2">
+          <button id="exportJsonBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+            Download .json
+          </button>
+          <label class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+            <span>Import .json</span>
+            <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Transaction Modal -->
+  <div id="txModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div>
+          <h3 id="txModalTitle" class="text-lg font-bold text-slate-900">Log Monthly Entry</h3>
+          <p id="txModalSubtitle" class="text-xs text-slate-500 mt-0.5">Add an amount under your selected month</p>
+        </div>
+        <button id="closeTxModalBtn" type="button" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="txForm" class="mt-5 space-y-4">
+        <input type="hidden" id="txEditId" value="" />
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Category</label>
+          <select id="txCategory" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none">
+            <optgroup label="Income">
+              <option value="salary">Salary</option>
+              <option value="other_income">Other Income / Bonus</option>
+            </optgroup>
+            <optgroup label="Fixed &amp; Living Expenses">
+              <option value="loan_emi">Loan EMI</option>
+              <option value="rent">Rent</option>
+              <option value="grocery">Grocery</option>
+              <option value="insurance">Insurance</option>
+              <option value="other_expense">Other Expense</option>
+            </optgroup>
+            <optgroup label="Wealth &amp; Safety Goals">
+              <option value="emergency_fund">Emergency Fund</option>
+              <option value="sips">SIPs (Mutual Funds / Investments)</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Amount (INR ₹)</label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-base">₹</span>
+            <input
+              type="number"
+              id="txAmount"
+              step="0.01"
+              min="1"
+              required
+              placeholder="e.g. 25000"
+              class="w-full rounded-xl border border-slate-300 pl-9 pr-4 py-3 text-base font-bold text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+            />
+          </div>
+          <!-- Quick preset chips -->
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" data-preset="1000" class="preset-amt px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">+₹1,000</button>
+            <button type="button" data-preset="5000" class="preset-amt px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">+₹5,000</button>
+            <button type="button" data-preset="10000" class="preset-amt px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">+₹10,000</button>
+            <button type="button" data-preset="25000" class="preset-amt px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">+₹25,000</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Date</label>
+            <input
+              type="date"
+              id="txDate"
+              required
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Recurring Monthly?</label>
+            <label class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer select-none">
+              <input type="checkbox" id="txRecurring" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+              <span class="text-sm font-medium text-slate-700">Fixed / Recurring</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Note / Description</label>
+          <input
+            type="text"
+            id="txNote"
+            placeholder="e.g., Home Loan EMI, D-Mart Grocery, Nifty 50 SIP..."
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+          />
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+          <button type="button" id="cancelTxFormBtn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
+            Cancel
+          </button>
+          <button type="submit" id="saveTxBtn" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm flex items-center gap-2">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Save Entry</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- AUTHENTICATION VIEW (Shown when not logged in or switching account) -->
+  <div id="authView" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-indigo-50/40 to-emerald-50/30">
+    <div class="max-w-md w-full bg-white rounded-3xl shadow-xl border border-slate-200/80 p-6 sm:p-8">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-200">
+          <span class="text-xl font-extrabold">₹</span>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">RupeeFlow</h1>
+          <p class="text-xs text-slate-500">Monthly Personal Finance Tracker (INR)</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-600 mb-5 leading-relaxed">
+        Sign in with <strong>Google Drive</strong> so <code class="font-mono text-slate-800">RupeeFlow_Data.json</code> automatically creates and overwrites inside your Drive on every login and update across your phone and laptop.
+      </p>
+
+      <!-- Primary Google Drive Sign-In Card -->
+      <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100 space-y-3 mb-5">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-[11px] font-bold uppercase tracking-wider text-indigo-950">Google OAuth Client ID</label>
+            <button id="openDriveGuideFromAuthBtn" type="button" class="text-[11px] font-semibold text-indigo-600 hover:underline">
+              How to get Client ID?
+            </button>
+          </div>
+          <input
+            type="text"
+            id="authClientIdInput"
+            placeholder="Paste .apps.googleusercontent.com Client ID"
+            class="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+          />
+        </div>
+
+        <button id="googleDriveSignInBtn" type="button" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm flex items-center justify-center gap-2.5 transition">
+          <svg class="w-4 h-4 bg-white rounded-full p-0.5" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+            <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.01v3.14C3.05 21.23 7.24 24 12 24Z"/>
+            <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.01C.37 7.45 0 8.88 0 10.38s.37 2.93 1.01 4.2l4.02-3.14Z"/>
+            <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.77 1.01 6.82l4.02 3.14c.98-2.94 3.73-5.21 6.97-5.21Z"/>
+          </svg>
+          <span>Sign in with Google Drive</span>
+        </button>
+      </div>
+
+      <div class="relative my-5">
+        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+        <div class="relative flex justify-center text-xs"><span class="bg-white px-3 text-slate-400">or start in offline cache mode</span></div>
+      </div>
+
+      <form id="localProfileForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Your Name (Offline / Local Cache Mode)</label>
+          <input type="text" id="localProfileNameInput" placeholder="e.g., Amar" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" />
+        </div>
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">
+          Continue in Offline / Local Mode
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- LOADING SCREEN -->
+  <div id="loadingScreen" class="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center gap-3">
+    <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-extrabold animate-bounce">₹</div>
+    <p id="loadingStatusText" class="text-sm font-medium text-slate-600">Loading your monthly financial ledger...</p>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="appShell" class="hidden flex-1 flex flex-col pb-20 md:pb-8">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <!-- Brand & Drive Sync Status -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">
+            ₹
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-slate-900 text-base sm:text-lg tracking-tight">RupeeFlow</span>
+              <button
+                id="driveSyncBadgeBtn"
+                type="button"
+                title="Configure or Sync Google Drive"
+                class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 hover:opacity-90 transition"
+              >
+                <span id="driveSyncDot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                <span id="driveSyncStatusText">Connect Drive</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Month Selector Pill (Center) -->
+        <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200/70">
+          <button id="prevMonthBtn" type="button" title="Previous Month" class="p-2 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <div class="px-2 sm:px-3 flex items-center gap-1.5">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-indigo-600 hidden sm:inline"></i>
+            <input type="month" id="monthPickerInput" class="bg-transparent text-xs sm:text-sm font-bold text-slate-900 focus:outline-none cursor-pointer" />
+          </div>
+          <button id="nextMonthBtn" type="button" title="Next Month" class="p-2 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 transition">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- User Account & Quick Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button id="syncNowHeaderBtn" type="button" title="Sync Now / Reload from Google Drive" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold transition">
+            <i data-lucide="refresh-cw" id="syncNowIcon" class="w-3.5 h-3.5"></i>
+            <span class="hidden md:inline">Sync Drive</span>
+          </button>
+
+          <button id="installAppHeaderBtn" type="button" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span class="hidden lg:inline">Install App</span>
+          </button>
+
+          <button id="openAddModalTopBtn" type="button" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Add Entry</span>
+          </button>
+
+          <div class="relative" id="userMenuWrapper">
+            <button id="userMenuBtn" type="button" class="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition">
+              <div id="userAvatar" class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center">
+                U
+              </div>
+              <span id="userDisplayName" class="hidden md:block text-xs font-semibold text-slate-700 max-w-[120px] truncate">User</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+            </button>
+
+            <!-- Dropdown Menu -->
+            <div id="userDropdown" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
+              <div class="pb-2.5 mb-2 border-b border-slate-100">
+                <p id="dropdownUserName" class="text-xs font-bold text-slate-900 truncate">Account</p>
+                <p id="dropdownUserEmail" class="text-[11px] text-slate-500 truncate">Offline / Local Storage</p>
+                <p id="dropdownDriveFile" class="text-[10px] text-slate-400 font-mono mt-1 break-all"></p>
+              </div>
+              <button id="openDriveSettingsMenuBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50/70 hover:bg-blue-100 flex items-center gap-2 transition mb-1">
+                <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                <span>Google Drive Storage Settings</span>
+              </button>
+              <button id="exportCsvBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-slate-500"></i>
+                <span>Export Selected Month (CSV)</span>
+              </button>
+              <button id="exportAllCsvBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2 transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-slate-500"></i>
+                <span>Export All History (CSV)</span>
+              </button>
+              <button id="installAppMenuBtn" type="button" class="sm:hidden w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 transition">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                <span>Install App on Phone</span>
+              </button>
+              <button id="switchAccountBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-indigo-600 hover:bg-indigo-50 flex items-center gap-2 transition mt-1">
+                <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+                <span>Switch / Connect Google Account</span>
+              </button>
+              <button id="signOutBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition mt-1">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+
+      <!-- Month Action Banner: Carry Forward / Quick Setup -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="activeMonthHeading" class="text-lg sm:text-xl font-extrabold text-slate-900">December 2026</h1>
+            <span id="monthStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">Active Ledger</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">Track your Salary, EMIs, Rent, Emergency Fund, SIPs, Grocery &amp; Insurance in INR (₹).</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="carryForwardBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5 text-indigo-600"></i>
+            <span>Copy Fixed Items from Prev Month</span>
+          </button>
+          <button id="seedSampleBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Fill Sample INR Plan</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 KPI Summary Cards -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Total Income -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Monthly Income</span>
+            <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpiIncome" class="text-2xl font-extrabold text-slate-900 mt-3 tabular-nums">₹0</p>
+          <p id="kpiIncomeSub" class="text-xs text-slate-500 mt-1">Salary &amp; other inflows</p>
+        </div>
+
+        <!-- Living & Debt Outflows -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Expenses &amp; EMIs</span>
+            <div class="p-2 rounded-xl bg-rose-50 text-rose-600">
+              <i data-lucide="credit-card" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpiExpenses" class="text-2xl font-extrabold text-slate-900 mt-3 tabular-nums">₹0</p>
+          <p id="kpiExpensesSub" class="text-xs text-slate-500 mt-1">EMI, Rent, Grocery, Insurance</p>
+        </div>
+
+        <!-- Wealth & Emergency Savings -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">SIPs &amp; Emergency</span>
+            <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+              <i data-lucide="trending-up" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpiInvestments" class="text-2xl font-extrabold text-indigo-600 mt-3 tabular-nums">₹0</p>
+          <p id="kpiInvestmentsSub" class="text-xs text-slate-500 mt-1">0% of monthly income saved</p>
+        </div>
+
+        <!-- Net Cashflow Balance -->
+        <div id="kpiBalanceCard" class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Net Balance Left</span>
+            <div id="kpiBalanceIconBox" class="p-2 rounded-xl bg-slate-100 text-slate-600">
+              <i data-lucide="scale" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpiBalance" class="text-2xl font-extrabold text-slate-900 mt-3 tabular-nums">₹0</p>
+          <p id="kpiBalanceSub" class="text-xs text-slate-500 mt-1">Unallocated surplus</p>
+        </div>
+      </section>
+
+      <!-- Core Monthly Buckets Grid -->
+      <section>
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Your Monthly Buckets</h2>
+            <p class="text-xs text-slate-500">Tap any category to log or update its monthly amount</p>
+          </div>
+        </div>
+
+        <div id="categoryCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <!-- Rendered dynamically via JS -->
+        </div>
+      </section>
+
+      <!-- Analytics Charts Section -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Monthly Salary Allocation Donut -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Monthly Allocation Split</h3>
+              <p class="text-xs text-slate-500">Where your salary goes this month</p>
+            </div>
+          </div>
+          <div class="relative flex-1 min-h-[250px] flex items-center justify-center">
+            <canvas id="allocationChart"></canvas>
+            <div id="allocationEmptyState" class="hidden text-center text-xs text-slate-400">
+              Add entries for this month to view the breakdown chart.
+            </div>
+          </div>
+        </div>
+
+        <!-- 6-Month Cashflow Trend Bar Chart -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">6-Month Trend (INR ₹)</h3>
+              <p class="text-xs text-slate-500">Income vs Expenses vs SIPs &amp; Emergency Fund</p>
+            </div>
+          </div>
+          <div class="relative flex-1 min-h-[250px]">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Detailed Transactions Table / List for the Selected Month -->
+      <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Monthly Ledger Entries</h3>
+            <p class="text-xs text-slate-500">Individual entries for <span id="ledgerMonthLabel" class="font-semibold text-slate-700">this month</span> (e.g., multiple Grocery bills or SIPs)</p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select id="filterCategorySelect" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-500">
+              <option value="all">All Categories</option>
+              <option value="salary">Salary</option>
+              <option value="loan_emi">Loan EMI</option>
+              <option value="rent">Rent</option>
+              <option value="emergency_fund">Emergency Fund</option>
+              <option value="sips">SIPs</option>
+              <option value="grocery">Grocery</option>
+              <option value="insurance">Insurance</option>
+              <option value="other_income">Other Income</option>
+              <option value="other_expense">Other Expense</option>
+            </select>
+
+            <button id="openAddModalLedgerBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>New Entry</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Responsive List -->
+        <div id="transactionsList" class="divide-y divide-slate-100">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Mobile Floating Action Button -->
+    <button id="mobileFabBtn" type="button" aria-label="Add Entry" class="sm:hidden fixed bottom-5 right-5 z-30 w-14 h-14 rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-300 flex items-center justify-center active:scale-95 transition">
+      <i data-lucide="plus" class="w-6 h-6"></i>
+    </button>
+  </div>
+
+  <!-- Application Logic (Google Drive Storage + Offline Local Cache) -->
+  <script>
+    // =========================================================================
+    // 1. CONFIGURATION & CATEGORY DEFINITIONS (INR)
+    // =========================================================================
+    const CATEGORIES = [
+      {
+        id: 'salary',
+        label: 'Salary',
+        group: 'income',
+        badge: 'Income',
+        icon: 'banknote',
+        color: '#10b981',
+        bgClass: 'bg-emerald-50 text-emerald-600',
+        borderClass: 'border-emerald-200/80',
+        defaultRecurring: true,
+        placeholderNote: 'Monthly Net Salary'
+      },
+      {
+        id: 'loan_emi',
+        label: 'Loan EMI',
+        group: 'expense',
+        badge: 'Commitment',
+        icon: 'landmark',
+        color: '#ef4444',
+        bgClass: 'bg-rose-50 text-rose-600',
+        borderClass: 'border-rose-200/80',
+        defaultRecurring: true,
+        placeholderNote: 'Home / Car / Personal Loan EMI'
+      },
+      {
+        id: 'rent',
+        label: 'Rent',
+        group: 'expense',
+        badge: 'Fixed Expense',
+        icon: 'home',
+        color: '#f97316',
+        bgClass: 'bg-orange-50 text-orange-600',
+        borderClass: 'border-orange-200/80',
+        defaultRecurring: true,
+        placeholderNote: 'House Rent & Maintenance'
+      },
+      {
+        id: 'emergency_fund',
+        label: 'Emergency Fund',
+        group: 'investment',
+        badge: 'Safety Net',
+        icon: 'shield-check',
+        color: '#0ea5e9',
+        bgClass: 'bg-sky-50 text-sky-600',
+        borderClass: 'border-sky-200/80',
+        defaultRecurring: true,
+        placeholderNote: 'Liquid Fund / High-Yield Savings'
+      },
+      {
+        id: 'sips',
+        label: 'SIPs',
+        group: 'investment',
+        badge: 'Wealth Builder',
+        icon: 'trending-up',
+        color: '#6366f1',
+        bgClass: 'bg-indigo-50 text-indigo-600',
+        borderClass: 'border-indigo-200/80',
+        defaultRecurring: true,
+        placeholderNote: 'Equity / Index Mutual Fund SIP'
+      },
+      {
+        id: 'grocery',
+        label: 'Grocery',
+        group: 'expense',
+        badge: 'Living Expense',
+        icon: 'shopping-cart',
+        color: '#eab308',
+        bgClass: 'bg-amber-50 text-amber-600',
+        borderClass: 'border-amber-200/80',
+        defaultRecurring: false,
+        placeholderNote: 'Supermarket, Vegetables, Dairy'
+      },
+      {
+        id: 'insurance',
+        label: 'Insurance',
+        group: 'expense',
+        badge: 'Protection',
+        icon: 'umbrella',
+        color: '#8b5cf6',
+        bgClass: 'bg-purple-50 text-purple-600',
+        borderClass: 'border-purple-200/80',
+        defaultRecurring: true,
+        placeholderNote: 'Term Life / Health Insurance'
+      },
+      {
+        id: 'other_income',
+        label: 'Other Income',
+        group: 'income',
+        badge: 'Extra Inflow',
+        icon: 'plus-circle',
+        color: '#14b8a6',
+        bgClass: 'bg-teal-50 text-teal-600',
+        borderClass: 'border-slate-200/80',
+        defaultRecurring: false,
+        placeholderNote: 'Bonus, Freelance, Dividends'
+      },
+      {
+        id: 'other_expense',
+        label: 'Other Expense',
+        group: 'expense',
+        badge: 'Misc Outflow',
+        icon: 'receipt',
+        color: '#64748b',
+        bgClass: 'bg-slate-100 text-slate-600',
+        borderClass: 'border-slate-200/80',
+        defaultRecurring: false,
+        placeholderNote: 'Utilities, Fuel, Dining, Bills'
+      }
+    ];
+
+    const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
+
+    // =========================================================================
+    // 2. GOOGLE DRIVE STORAGE ENGINE & APPLICATION STATE
+    // =========================================================================
+    const STORAGE_KEYS = {
+      CLIENT_ID: 'rupeeflow_google_client_id',
+      ENTRIES_CACHE: 'rupeeflow_entries_cache_v1',
+      PROFILE: 'rupeeflow_user_profile_v1',
+      DRIVE_FILE_ID: 'rupeeflow_drive_file_id_v1',
+      AUTO_DOWNLOAD_JSON: 'rupeeflow_auto_download_json_v1'
+    };
+
+    const DRIVE_FILE_NAME = 'RupeeFlow_Data.json';
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
+
+    let googleClientId = localStorage.getItem(STORAGE_KEYS.CLIENT_ID) || '';
+    let autoDownloadJson = localStorage.getItem(STORAGE_KEYS.AUTO_DOWNLOAD_JSON) === 'true';
+    let googleAccessToken = null;
+    let googleTokenClient = null;
+    let driveFileId = localStorage.getItem(STORAGE_KEYS.DRIVE_FILE_ID) || null;
+    let userProfile = null;
+
+    let allEntries = [];
+    let selectedMonth = getCurrentMonthKey();
+    let filterCategory = 'all';
+
+    let allocationChartInstance = null;
+    let trendChartInstance = null;
+    let isSyncing = false;
+    let driveSaveQueue = Promise.resolve();
+
+    // Load entries and profile from browser localStorage
+    function loadLocalCache() {
+      try {
+        const rawEntries = localStorage.getItem(STORAGE_KEYS.ENTRIES_CACHE);
+        allEntries = rawEntries ? JSON.parse(rawEntries) : [];
+        const rawProfile = localStorage.getItem(STORAGE_KEYS.PROFILE);
+        userProfile = rawProfile ? JSON.parse(rawProfile) : null;
+      } catch (e) {
+        allEntries = [];
+        userProfile = null;
+      }
+    }
+
+    // Persist entries, preferences, profile, and Drive file ID locally
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.ENTRIES_CACHE, JSON.stringify(allEntries));
+        localStorage.setItem(STORAGE_KEYS.AUTO_DOWNLOAD_JSON, String(autoDownloadJson));
+        if (userProfile) {
+          localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(userProfile));
+        }
+        if (driveFileId) {
+          localStorage.setItem(STORAGE_KEYS.DRIVE_FILE_ID, driveFileId);
+        }
+      } catch (e) {
+        console.warn('Local cache write failed:', e);
+      }
+    }
+
+    // Build formatted JSON payload for export, download, or Google Drive upload
+    function buildJsonPayload() {
+      return JSON.stringify(
+        {
+          app: 'RupeeFlow',
+          currency: 'INR',
+          updatedAt: new Date().toISOString(),
+          entries: allEntries
+        },
+        null,
+        2
+      );
+    }
+
+    // Trigger browser download of RupeeFlow_Data.json when local auto-download is enabled
+    function triggerJsonFileDownload() {
+      try {
+        const payload = buildJsonPayload();
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = DRIVE_FILE_NAME;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (err) {
+        console.warn('Local .json download skipped or blocked:', err);
+      }
+    }
+
+    // Update sync badges and modal status indicators
+    function updateDriveSyncUI(state, detailText = '') {
+      const badgeBtn = document.getElementById('driveSyncBadgeBtn');
+      const dot = document.getElementById('driveSyncDot');
+      const textEl = document.getElementById('driveSyncStatusText');
+      const modalTitle = document.getElementById('driveModalStatusTitle');
+      const modalSub = document.getElementById('driveModalStatusSub');
+      const modalPill = document.getElementById('driveModalStatusPill');
+      const dropdownDriveFile = document.getElementById('dropdownDriveFile');
+
+      if (state === 'synced') {
+        badgeBtn.className = 'inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 hover:opacity-90 transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        textEl.textContent = 'Synced to Google Drive';
+        modalTitle.textContent = 'Connected & Synced with Google Drive';
+        modalSub.textContent = detailText || `File: ${DRIVE_FILE_NAME} (${allEntries.length} total entries)`;
+        modalPill.className = 'shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+        modalPill.textContent = 'Drive Synced';
+        dropdownDriveFile.textContent = `Drive File: ${DRIVE_FILE_NAME}`;
+      } else if (state === 'saving') {
+        badgeBtn.className = 'inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping';
+        textEl.textContent = 'Saving .json to Drive...';
+        modalTitle.textContent = 'Saving RupeeFlow_Data.json to Google Drive...';
+        modalPill.className = 'shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-100 text-blue-800';
+        modalPill.textContent = 'Syncing';
+      } else if (state === 'error') {
+        badgeBtn.className = 'inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+        textEl.textContent = 'Drive Reconnect Needed';
+        modalTitle.textContent = 'Google Drive Session Expired or Error';
+        modalSub.textContent = detailText || 'Click "Sync Drive" to re-authorize your Google Drive session.';
+        modalPill.className = 'shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800';
+        modalPill.textContent = 'Reconnect';
+      } else {
+        badgeBtn.className = 'inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 hover:opacity-90 transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        textEl.textContent = googleClientId ? 'Connect Drive' : 'Offline / Local Cache';
+        modalTitle.textContent = googleClientId ? 'Client ID Saved — Ready to Connect' : 'Offline / Local Cache Mode';
+        modalSub.textContent = detailText || 'Data is cached locally. Connect Google Drive to auto-save on login & updates.';
+        modalPill.className = 'shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800';
+        modalPill.textContent = 'Local Cache';
+        dropdownDriveFile.textContent = 'Storage: Browser Local Cache';
+      }
+    }
+
+    // =========================================================================
+    // 3. GOOGLE IDENTITY SERVICES & GOOGLE DRIVE REST API v3
+    // =========================================================================
+    function initGoogleTokenClient(onSuccessCallback) {
+      if (window.location.protocol === 'file:') {
+        showToast('Google OAuth requires an http:// or https:// web origin (such as GitHub Pages).', 'info');
+        return null;
+      }
+      if (!googleClientId) {
+        showToast('Please paste your Google OAuth Client ID first.', 'error');
+        openDriveSetupModal();
+        return null;
+      }
+      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+        showToast('Google Identity script is still loading. Please try again in a second.', 'info');
+        return null;
+      }
+
+      try {
+        googleTokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: googleClientId,
+          scope: DRIVE_SCOPE,
+          callback: async (tokenResponse) => {
+            if (tokenResponse && tokenResponse.access_token) {
+              googleAccessToken = tokenResponse.access_token;
+              await fetchGoogleUserInfo();
+              if (typeof onSuccessCallback === 'function') {
+                await onSuccessCallback();
+              }
+            } else {
+              updateDriveSyncUI('error', 'Authorization was cancelled or failed.');
+            }
+          }
+        });
+        return googleTokenClient;
+      } catch (err) {
+        updateDriveSyncUI('error', err.message);
+        showToast('Google OAuth init failed: ' + err.message, 'error');
+        return null;
+      }
+    }
+
+    async function fetchGoogleUserInfo() {
+      if (!googleAccessToken) return;
+      try {
+        const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${googleAccessToken}` }
+        });
+        if (res.ok) {
+          const info = await res.json();
+          userProfile = {
+            name: info.name || info.email?.split('@')[0] || 'Google Drive User',
+            email: info.email || 'Connected to Google Drive',
+            mode: 'drive'
+          };
+          saveLocalCache();
+          applyUserProfileToUI();
+        }
+      } catch (err) {
+        console.warn('Could not fetch Google user profile:', err);
+      }
+    }
+
+    async function findDriveDataFile() {
+      const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,name,modifiedTime)`,
+        {
+          headers: { Authorization: `Bearer ${googleAccessToken}` }
+        }
+      );
+
+      if (res.status === 401) {
+        googleAccessToken = null;
+        throw new Error('Google Drive session expired. Click Sync Drive to sign in again.');
+      }
+      if (!res.ok) {
+        throw new Error(`Drive search failed (${res.status})`);
+      }
+
+      const data = await res.json();
+      if (data.files && data.files.length > 0) {
+        driveFileId = data.files[0].id;
+        localStorage.setItem(STORAGE_KEYS.DRIVE_FILE_ID, driveFileId);
+        return driveFileId;
+      }
+      return null;
+    }
+
+    // Load from Google Drive on login and immediately overwrite/sync RupeeFlow_Data.json
+    async function loadFromGoogleDrive(interactiveIfNeeded = true) {
+      if (!googleAccessToken) {
+        if (!interactiveIfNeeded) return;
+        const client = initGoogleTokenClient(() => loadFromGoogleDrive(false));
+        if (client) client.requestAccessToken({ prompt: '' });
+        return;
+      }
+
+      isSyncing = true;
+      updateDriveSyncUI('saving');
+      const syncIcon = document.getElementById('syncNowIcon');
+      if (syncIcon) syncIcon.classList.add('animate-spin');
+
+      try {
+        const existingId = await findDriveDataFile();
+
+        if (existingId) {
+          const fileRes = await fetch(
+            `https://www.googleapis.com/drive/v3/files/${existingId}?alt=media`,
+            {
+              headers: { Authorization: `Bearer ${googleAccessToken}` }
+            }
+          );
+
+          if (!fileRes.ok) {
+            throw new Error(`Failed to read ${DRIVE_FILE_NAME} from Drive.`);
+          }
+
+          const payload = await fileRes.json();
+          const driveEntries = Array.isArray(payload) ? payload : (payload.entries || []);
+
+          if (driveEntries.length === 0 && allEntries.length > 0) {
+            await saveToGoogleDrive(false);
+          } else {
+            allEntries = driveEntries;
+            saveLocalCache();
+            await saveToGoogleDrive(false);
+          }
+
+          if (autoDownloadJson) {
+            triggerJsonFileDownload();
+          }
+
+          showToast(`Logged in & synced ${DRIVE_FILE_NAME} (${allEntries.length} entries) in Drive!`, 'success');
+        } else {
+          await saveToGoogleDrive(false);
+          if (autoDownloadJson) {
+            triggerJsonFileDownload();
+          }
+          showToast(`Logged in & created ${DRIVE_FILE_NAME} in your Google Drive!`, 'success');
+        }
+
+        enterAppShell();
+        renderApp();
+      } catch (err) {
+        console.error('Load from Drive error:', err);
+        updateDriveSyncUI('error', err.message);
+        showToast(err.message || 'Could not sync with Google Drive.', 'error');
+      } finally {
+        isSyncing = false;
+        if (syncIcon) syncIcon.classList.remove('animate-spin');
+      }
+    }
+
+    // Overwrite RupeeFlow_Data.json inside Google Drive via PATCH (or create via POST)
+    function saveToGoogleDrive(promptIfExpired = false) {
+      saveLocalCache();
+      if (autoDownloadJson) {
+        triggerJsonFileDownload();
+      }
+
+      driveSaveQueue = driveSaveQueue.then(async () => {
+        if (!googleAccessToken) {
+          if (promptIfExpired && googleClientId && window.location.protocol !== 'file:') {
+            const client = initGoogleTokenClient(() => saveToGoogleDrive(false));
+            if (client) client.requestAccessToken({ prompt: '' });
+          } else {
+            updateDriveSyncUI('local');
+          }
+          return;
+        }
+
+        isSyncing = true;
+        updateDriveSyncUI('saving');
+
+        try {
+          if (!driveFileId) {
+            await findDriveDataFile();
+          }
+
+          const fileContent = buildJsonPayload();
+
+          const metadata = {
+            name: DRIVE_FILE_NAME,
+            mimeType: 'application/json'
+          };
+
+          const boundary = '-------rupeeflow_drive_boundary_314159';
+          const multipartBody =
+            `--${boundary}\r\n` +
+            `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+            `${JSON.stringify(metadata)}\r\n` +
+            `--${boundary}\r\n` +
+            `Content-Type: application/json\r\n\r\n` +
+            `${fileContent}\r\n` +
+            `--${boundary}--`;
+
+          const url = driveFileId
+            ? `https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=multipart`
+            : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+
+          const method = driveFileId ? 'PATCH' : 'POST';
+
+          const res = await fetch(url, {
+            method,
+            headers: {
+              Authorization: `Bearer ${googleAccessToken}`,
+              'Content-Type': `multipart/related; boundary=${boundary}`
+            },
+            body: multipartBody
+          });
+
+          if (res.status === 401) {
+            googleAccessToken = null;
+            updateDriveSyncUI('error', 'Session expired. Tap Sync Drive to reconnect.');
+            showToast('Saved locally. Tap "Sync Drive" to refresh Google sign-in.', 'info');
+            return;
+          }
+
+          if (!res.ok) {
+            throw new Error(`Google Drive save failed (${res.status})`);
+          }
+
+          const savedMeta = await res.json();
+          if (savedMeta && savedMeta.id) {
+            driveFileId = savedMeta.id;
+            localStorage.setItem(STORAGE_KEYS.DRIVE_FILE_ID, driveFileId);
+          }
+
+          const nowTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+          updateDriveSyncUI('synced', `Auto-saved ${DRIVE_FILE_NAME} at ${nowTime}`);
+        } catch (err) {
+          console.error('Save to Drive error:', err);
+          updateDriveSyncUI('error', err.message);
+          showToast('Saved locally, but Drive sync failed: ' + err.message, 'error');
+        } finally {
+          isSyncing = false;
+        }
+      });
+
+      return driveSaveQueue;
+    }
+
+    // =========================================================================
+    // 4. INITIALIZATION & SESSION MANAGEMENT
+    // =========================================================================
+    function applyUserProfileToUI() {
+      const name = userProfile?.name || 'Personal Account';
+      const email = userProfile?.email || 'Offline / Local Cache';
+      document.getElementById('userDisplayName').textContent = name;
+      document.getElementById('dropdownUserName').textContent = name;
+      document.getElementById('dropdownUserEmail').textContent = email;
+      document.getElementById('userAvatar').textContent = name.charAt(0).toUpperCase();
+    }
+
+    function enterAppShell() {
+      document.getElementById('loadingScreen').classList.add('hidden');
+      document.getElementById('authView').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      applyUserProfileToUI();
+    }
+
+    function initApp() {
+      loadLocalCache();
+      autoDownloadJson = localStorage.getItem(STORAGE_KEYS.AUTO_DOWNLOAD_JSON) === 'true';
+      const autoDownloadToggle = document.getElementById('autoDownloadJsonToggle');
+      if (autoDownloadToggle) {
+        autoDownloadToggle.checked = autoDownloadJson;
+        autoDownloadToggle.addEventListener('change', (e) => {
+          autoDownloadJson = Boolean(e.target.checked);
+          saveLocalCache();
+          showToast(
+            autoDownloadJson
+              ? 'Local auto-download of RupeeFlow_Data.json enabled.'
+              : 'Local auto-download turned off (Google Drive sync remains automatic).',
+            'info'
+          );
+        });
+      }
+
+      const originLabel = window.location.origin && window.location.origin !== 'null'
+        ? window.location.origin
+        : window.location.protocol + '//';
+      document.getElementById('currentOriginDisplay').textContent = originLabel;
+      document.getElementById('googleClientIdInput').value = googleClientId;
+      document.getElementById('authClientIdInput').value = googleClientId;
+
+      document.getElementById('loadingScreen').classList.add('hidden');
+
+      if (userProfile) {
+        enterAppShell();
+        updateDriveSyncUI('local');
+        renderApp();
+        if (autoDownloadJson) {
+          triggerJsonFileDownload();
+        }
+        if (userProfile.mode === 'drive' && googleClientId && !googleAccessToken && window.location.protocol !== 'file:') {
+          const client = initGoogleTokenClient(() => loadFromGoogleDrive(false));
+          if (client) {
+            client.requestAccessToken({ prompt: '' });
+          }
+        }
+      } else {
+        document.getElementById('authView').classList.remove('hidden');
+      }
+    }
+
+    // Auth View Handlers
+    document.getElementById('googleDriveSignInBtn').addEventListener('click', () => {
+      const enteredId = document.getElementById('authClientIdInput').value.trim();
+      if (enteredId) {
+        googleClientId = enteredId;
+        localStorage.setItem(STORAGE_KEYS.CLIENT_ID, googleClientId);
+        document.getElementById('googleClientIdInput').value = googleClientId;
+      }
+      if (window.location.protocol === 'file:') {
+        showToast('Opened as file://. Host on GitHub Pages for Google Drive login, or use Offline / Local Mode below.', 'info');
+        return;
+      }
+      if (!googleClientId) {
+        showToast('Please paste your Google OAuth Client ID or click "How to get Client ID?".', 'info');
+        openDriveSetupModal();
+        return;
+      }
+      const client = initGoogleTokenClient(() => loadFromGoogleDrive(false));
+      if (client) {
+        client.requestAccessToken({ prompt: 'consent' });
+      }
+    });
+
+    document.getElementById('openDriveGuideFromAuthBtn').addEventListener('click', () => {
+      openDriveSetupModal();
+    });
+
+    document.getElementById('localProfileForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('localProfileNameInput').value.trim() || 'Personal Account';
+      userProfile = {
+        name,
+        email: 'Offline / Local Cache',
+        mode: 'local'
+      };
+      saveLocalCache();
+      enterAppShell();
+      updateDriveSyncUI('local');
+      renderApp();
+      if (autoDownloadJson) {
+        triggerJsonFileDownload();
+      }
+      showToast(`Welcome, ${name}! Running in Local Cache mode.`, 'info');
+    });
+
+    document.getElementById('signOutBtn').addEventListener('click', () => {
+      document.getElementById('userDropdown').classList.add('hidden');
+      if (googleAccessToken && window.google?.accounts?.oauth2) {
+        window.google.accounts.oauth2.revoke(googleAccessToken, () => {});
+      }
+      googleAccessToken = null;
+      userProfile = null;
+      localStorage.removeItem(STORAGE_KEYS.PROFILE);
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('authView').classList.remove('hidden');
+      showToast('Signed out. Your local ledger entries remain saved.', 'info');
+    });
+
+    document.getElementById('switchAccountBtn').addEventListener('click', () => {
+      document.getElementById('userDropdown').classList.add('hidden');
+      openDriveSetupModal();
+    });
+
+    // =========================================================================
+    // 5. CRUD OPERATIONS (AUTO-OVERWRITE IN GOOGLE DRIVE ON EVERY UPDATE)
+    // =========================================================================
+    function generateEntryId() {
+      return 'rf_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    async function saveEntry(data, editId = null) {
+      if (editId) {
+        const idx = allEntries.findIndex(item => item.id === editId);
+        if (idx !== -1) {
+          allEntries[idx] = {
+            ...allEntries[idx],
+            ...data,
+            updatedAt: new Date().toISOString()
+          };
+          showToast('Entry updated & synced!', 'success');
+        }
+      } else {
+        allEntries.push({
+          id: generateEntryId(),
+          ...data,
+          createdAt: new Date().toISOString()
+        });
+        showToast(`Added ${formatINR(data.amount)} under ${CATEGORY_MAP[data.category]?.label || data.category}`, 'success');
+      }
+
+      renderApp();
+      await saveToGoogleDrive(true);
+    }
+
+    async function removeEntry(entryId) {
+      const confirmed = await showConfirm('Delete Entry?', 'This entry will be permanently removed from your monthly ledger.');
+      if (!confirmed) return;
+
+      allEntries = allEntries.filter(item => item.id !== entryId);
+      renderApp();
+      showToast('Entry deleted & synced!', 'info');
+      await saveToGoogleDrive(true);
+    }
+
+    // Carry forward recurring fixed items from previous month
+    async function copyFixedFromPreviousMonth() {
+      const prevMonth = shiftMonth(selectedMonth, -1);
+      const prevFixedEntries = allEntries.filter(
+        item => item.monthKey === prevMonth && item.recurring === true
+      );
+
+      if (prevFixedEntries.length === 0) {
+        showToast(`No recurring/fixed items found in ${formatMonthLabel(prevMonth)}.`, 'info');
+        return;
+      }
+
+      const confirmed = await showConfirm(
+        `Copy ${prevFixedEntries.length} Fixed Items?`,
+        `This will copy Salary, Loan EMI, Rent, SIPs, Insurance and other recurring items from ${formatMonthLabel(prevMonth)} into ${formatMonthLabel(selectedMonth)}.`
+      );
+      if (!confirmed) return;
+
+      prevFixedEntries.forEach(item => {
+        const dayPart = item.date && item.date.length >= 10 ? item.date.slice(8, 10) : '05';
+        allEntries.push({
+          id: generateEntryId(),
+          category: item.category,
+          amount: Number(item.amount),
+          monthKey: selectedMonth,
+          date: `${selectedMonth}-${dayPart}`,
+          note: item.note || '',
+          recurring: true,
+          createdAt: new Date().toISOString()
+        });
+      });
+
+      renderApp();
+      showToast(`Copied ${prevFixedEntries.length} recurring items & synced!`, 'success');
+      await saveToGoogleDrive(true);
+    }
+
+    // Populate a realistic sample Indian monthly budget if user clicks "Fill Sample INR Plan"
+    async function seedSampleMonthPlan() {
+      const sampleItems = [
+        { category: 'salary', amount: 120000, day: '01', note: 'Monthly Net Salary', recurring: true },
+        { category: 'loan_emi', amount: 24500, day: '05', note: 'Home Loan EMI', recurring: true },
+        { category: 'rent', amount: 18000, day: '05', note: 'Apartment Rent', recurring: true },
+        { category: 'emergency_fund', amount: 10000, day: '07', note: 'Emergency Liquid Fund', recurring: true },
+        { category: 'sips', amount: 20000, day: '10', note: 'Nifty 50 & Flexicap SIPs', recurring: true },
+        { category: 'grocery', amount: 8500, day: '12', note: 'Monthly Supermarket & Produce', recurring: false },
+        { category: 'insurance', amount: 3500, day: '15', note: 'Term & Health Insurance', recurring: true }
+      ];
+
+      sampleItems.forEach(s => {
+        allEntries.push({
+          id: generateEntryId(),
+          category: s.category,
+          amount: s.amount,
+          monthKey: selectedMonth,
+          date: `${selectedMonth}-${s.day}`,
+          note: s.note,
+          recurring: s.recurring,
+          createdAt: new Date().toISOString()
+        });
+      });
+
+      renderApp();
+      showToast('Sample INR monthly plan added & synced!', 'success');
+      await saveToGoogleDrive(true);
+    }
+
+    // =========================================================================
+    // 6. COMPUTATIONS & DASHBOARD RENDERING
+    // =========================================================================
+    const inrFormatter = new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0
+    });
+
+    const inrExactFormatter = new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
+    });
+
+    function formatINR(amount, exact = false) {
+      const val = Number(amount) || 0;
+      return exact ? inrExactFormatter.format(val) : inrFormatter.format(val);
+    }
+
+    function getCurrentMonthKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      return `${y}-${m}`;
+    }
+
+    function formatMonthLabel(monthKey) {
+      if (!monthKey || !monthKey.includes('-')) return monthKey;
+      const [y, m] = monthKey.split('-').map(Number);
+      const date = new Date(y, m - 1, 1);
+      return date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    }
+
+    function formatShortMonth(monthKey) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const date = new Date(y, m - 1, 1);
+      return date.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+    }
+
+    function shiftMonth(monthKey, delta) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function getLastNMonths(endMonthKey, count = 6) {
+      const list = [];
+      for (let i = count - 1; i >= 0; i--) {
+        list.push(shiftMonth(endMonthKey, -i));
+      }
+      return list;
+    }
+
+    // Toast Notification Helper (Replaces alert)
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const styles = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        error: 'bg-rose-900 text-white border-rose-700',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold flex items-center justify-between gap-3 transition-all ${styles[type] || styles.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-1');
+        setTimeout(() => toast.remove(), 250);
+      }, 3200);
+    }
+
+    // Confirmation Modal Helper (Replaces window.confirm)
+    function showConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirmModal');
+        const titleEl = document.getElementById('confirmTitle');
+        const msgEl = document.getElementById('confirmMessage');
+        const okBtn = document.getElementById('confirmOkBtn');
+        const cancelBtn = document.getElementById('confirmCancelBtn');
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const cleanup = (result) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          resolve(result);
+        };
+
+        const onOk = () => cleanup(true);
+        const onCancel = () => cleanup(false);
+
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+      });
+    }
+
+    function renderApp() {
+      const monthPicker = document.getElementById('monthPickerInput');
+      if (monthPicker) monthPicker.value = selectedMonth;
+
+      const monthLabel = formatMonthLabel(selectedMonth);
+      document.getElementById('activeMonthHeading').textContent = monthLabel;
+      document.getElementById('ledgerMonthLabel').textContent = monthLabel;
+
+      const currentMonthKey = getCurrentMonthKey();
+      const statusBadge = document.getElementById('monthStatusBadge');
+      if (selectedMonth === currentMonthKey) {
+        statusBadge.textContent = 'Current Month';
+        statusBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+      } else if (selectedMonth < currentMonthKey) {
+        statusBadge.textContent = 'Past Month';
+        statusBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
+      } else {
+        statusBadge.textContent = 'Upcoming Plan';
+        statusBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700';
+      }
+
+      const monthEntries = allEntries.filter(e => e.monthKey === selectedMonth);
+
+      const seedBtn = document.getElementById('seedSampleBtn');
+      if (seedBtn) {
+        seedBtn.classList.toggle('hidden', allEntries.length > 0);
+      }
+
+      let totalIncome = 0;
+      let totalExpenses = 0;
+      let totalInvestments = 0;
+
+      monthEntries.forEach(entry => {
+        const amt = Number(entry.amount) || 0;
+        const cat = CATEGORY_MAP[entry.category];
+        if (!cat) return;
+        if (cat.group === 'income') totalIncome += amt;
+        else if (cat.group === 'investment') totalInvestments += amt;
+        else totalExpenses += amt;
+      });
+
+      const netBalance = totalIncome - totalExpenses - totalInvestments;
+      const savingsRate = totalIncome > 0 ? Math.round((totalInvestments / totalIncome) * 100) : 0;
+
+      document.getElementById('kpiIncome').textContent = formatINR(totalIncome);
+      document.getElementById('kpiExpenses').textContent = formatINR(totalExpenses);
+      document.getElementById('kpiInvestments').textContent = formatINR(totalInvestments);
+      document.getElementById('kpiInvestmentsSub').textContent = `${savingsRate}% of monthly income saved`;
+
+      const balanceEl = document.getElementById('kpiBalance');
+      const balanceSubEl = document.getElementById('kpiBalanceSub');
+      balanceEl.textContent = formatINR(netBalance);
+      if (netBalance < 0) {
+        balanceEl.className = 'text-2xl font-extrabold text-rose-600 mt-3 tabular-nums';
+        balanceSubEl.textContent = 'Over-allocated beyond income';
+      } else {
+        balanceEl.className = 'text-2xl font-extrabold text-emerald-600 mt-3 tabular-nums';
+        balanceSubEl.textContent = 'Unallocated monthly surplus';
+      }
+
+      renderCategoryGrid(monthEntries);
+      renderTransactionsList(monthEntries);
+      renderCharts(monthEntries);
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderCategoryGrid(monthEntries) {
+      const grid = document.getElementById('categoryCardsGrid');
+      if (!grid) return;
+
+      const totalsByCat = {};
+      const countsByCat = {};
+      monthEntries.forEach(entry => {
+        totalsByCat[entry.category] = (totalsByCat[entry.category] || 0) + (Number(entry.amount) || 0);
+        countsByCat[entry.category] = (countsByCat[entry.category] || 0) + 1;
+      });
+
+      grid.innerHTML = CATEGORIES.map(cat => {
+        const total = totalsByCat[cat.id] || 0;
+        const count = countsByCat[cat.id] || 0;
+        return `
+          <button
+            type="button"
+            data-open-category="${cat.id}"
+            class="text-left bg-white hover:bg-slate-50/90 rounded-2xl border ${cat.borderClass} p-4 shadow-sm transition group flex flex-col justify-between gap-3"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="p-2.5 rounded-xl ${cat.bgClass}">
+                <i data-lucide="${cat.icon}" class="w-4 h-4"></i>
+              </div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${cat.badge}</span>
+            </div>
+            <div>
+              <p class="text-xs font-bold text-slate-900 group-hover:text-indigo-600 transition">${cat.label}</p>
+              <p class="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">${formatINR(total)}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">${count > 0 ? `${count} ${count === 1 ? 'entry' : 'entries'} • Tap to add` : 'Tap to log amount'}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-open-category]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openTransactionModal({ category: btn.getAttribute('data-open-category') });
+        });
+      });
+    }
+
+    function renderTransactionsList(monthEntries) {
+      const listEl = document.getElementById('transactionsList');
+      if (!listEl) return;
+
+      const filtered = monthEntries
+        .filter(e => filterCategory === 'all' || e.category === filterCategory)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-10 text-center">
+            <p class="text-sm font-semibold text-slate-700">No entries logged for ${formatMonthLabel(selectedMonth)}</p>
+            <p class="text-xs text-slate-400 mt-1">Click any bucket above or tap "New Entry" to record Salary, Loan EMI, Rent, SIPs, Grocery, or Insurance.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(entry => {
+        const cat = CATEGORY_MAP[entry.category] || {
+          label: entry.category,
+          icon: 'circle-dollar-sign',
+          bgClass: 'bg-slate-100 text-slate-600',
+          group: 'expense'
+        };
+        const isPositive = cat.group === 'income';
+        const amountColor = isPositive ? 'text-emerald-600' : (cat.group === 'investment' ? 'text-indigo-600' : 'text-slate-900');
+        const prefix = isPositive ? '+' : '';
+
+        return `
+          <div class="p-4 hover:bg-slate-50/70 transition flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl ${cat.bgClass} flex items-center justify-center shrink-0">
+                <i data-lucide="${cat.icon}" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-bold text-slate-900 truncate">${cat.label}</span>
+                  ${entry.recurring ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">Fixed</span>' : ''}
+                </div>
+                <p class="text-xs text-slate-500 truncate mt-0.5">
+                  ${entry.note ? `${entry.note} • ` : ''}${entry.date || entry.monthKey}
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+              <span class="text-sm sm:text-base font-extrabold tabular-nums ${amountColor}">${prefix}${formatINR(entry.amount, true)}</span>
+              <button type="button" data-edit-id="${entry.id}" title="Edit Entry" class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button type="button" data-delete-id="${entry.id}" title="Delete Entry" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-edit-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-edit-id');
+          const found = allEntries.find(item => item.id === id);
+          if (found) openTransactionModal({ entry: found });
+        });
+      });
+
+      listEl.querySelectorAll('[data-delete-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-delete-id');
+          removeEntry(id);
+        });
+      });
+    }
+
+    function renderCharts(monthEntries) {
+      if (!window.Chart) return;
+
+      const allocCanvas = document.getElementById('allocationChart');
+      const allocEmpty = document.getElementById('allocationEmptyState');
+      if (allocCanvas && allocEmpty) {
+        const chartCats = CATEGORIES.filter(c => c.group !== 'income');
+        const values = chartCats.map(c =>
+          monthEntries
+            .filter(e => e.category === c.id)
+            .reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
+        );
+        const totalAlloc = values.reduce((a, b) => a + b, 0);
+
+        if (allocationChartInstance) {
+          allocationChartInstance.destroy();
+          allocationChartInstance = null;
+        }
+
+        if (totalAlloc === 0) {
+          allocCanvas.classList.add('hidden');
+          allocEmpty.classList.remove('hidden');
+        } else {
+          allocCanvas.classList.remove('hidden');
+          allocEmpty.classList.add('hidden');
+          allocationChartInstance = new Chart(allocCanvas.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+              labels: chartCats.map(c => c.label),
+              datasets: [{
+                data: values,
+                backgroundColor: chartCats.map(c => c.color),
+                borderWidth: 2,
+                borderColor: '#ffffff'
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '64%',
+              plugins: {
+                legend: {
+                  position: 'bottom',
+                  labels: { boxWidth: 10, padding: 12, font: { size: 11 } }
+                }
+              }
+            }
+          });
+        }
+      }
+
+      const trendCanvas = document.getElementById('trendChart');
+      if (trendCanvas) {
+        const months6 = getLastNMonths(selectedMonth, 6);
+        const incomeSeries = [];
+        const expenseSeries = [];
+        const savingsSeries = [];
+
+        months6.forEach(mKey => {
+          let inc = 0, exp = 0, sav = 0;
+          allEntries.filter(e => e.monthKey === mKey).forEach(entry => {
+            const amt = Number(entry.amount) || 0;
+            const cat = CATEGORY_MAP[entry.category];
+            if (!cat) return;
+            if (cat.group === 'income') inc += amt;
+            else if (cat.group === 'investment') sav += amt;
+            else exp += amt;
+          });
+          incomeSeries.push(inc);
+          expenseSeries.push(exp);
+          savingsSeries.push(sav);
+        });
+
+        if (trendChartInstance) {
+          trendChartInstance.destroy();
+          trendChartInstance = null;
+        }
+
+        trendChartInstance = new Chart(trendCanvas.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: months6.map(formatShortMonth),
+            datasets: [
+              { label: 'Income', data: incomeSeries, backgroundColor: '#10b981', borderRadius: 6 },
+              { label: 'Expenses & EMI', data: expenseSeries, backgroundColor: '#f43f5e', borderRadius: 6 },
+              { label: 'SIPs & Emergency', data: savingsSeries, backgroundColor: '#4f46e5', borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true, ticks: { font: { size: 11 } } },
+              x: { ticks: { font: { size: 11 } } }
+            },
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
+    // Transaction Modal Controls
+    function openTransactionModal({ category = 'grocery', entry = null } = {}) {
+      const modal = document.getElementById('txModal');
+      const editIdInput = document.getElementById('txEditId');
+      const catSelect = document.getElementById('txCategory');
+      const amtInput = document.getElementById('txAmount');
+      const dateInput = document.getElementById('txDate');
+      const recCheckbox = document.getElementById('txRecurring');
+      const noteInput = document.getElementById('txNote');
+      const titleEl = document.getElementById('txModalTitle');
+
+      if (entry) {
+        titleEl.textContent = 'Edit Monthly Entry';
+        editIdInput.value = entry.id;
+        catSelect.value = entry.category;
+        amtInput.value = entry.amount;
+        dateInput.value = entry.date || `${selectedMonth}-01`;
+        recCheckbox.checked = Boolean(entry.recurring);
+        noteInput.value = entry.note || '';
+      } else {
+        titleEl.textContent = 'Log Monthly Entry';
+        editIdInput.value = '';
+        catSelect.value = CATEGORY_MAP[category] ? category : 'grocery';
+        amtInput.value = '';
+        const todayStr = new Date().toISOString().slice(0, 10);
+        dateInput.value = todayStr.startsWith(selectedMonth) ? todayStr : `${selectedMonth}-01`;
+        recCheckbox.checked = Boolean(CATEGORY_MAP[catSelect.value]?.defaultRecurring);
+        noteInput.value = '';
+        noteInput.placeholder = CATEGORY_MAP[catSelect.value]?.placeholderNote || 'Add note...';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => amtInput.focus(), 50);
+    }
+
+    function closeTransactionModal() {
+      const modal = document.getElementById('txModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('closeTxModalBtn').addEventListener('click', closeTransactionModal);
+    document.getElementById('cancelTxFormBtn').addEventListener('click', closeTransactionModal);
+    document.getElementById('openAddModalTopBtn').addEventListener('click', () => openTransactionModal());
+    document.getElementById('openAddModalLedgerBtn').addEventListener('click', () => openTransactionModal());
+    document.getElementById('mobileFabBtn').addEventListener('click', () => openTransactionModal());
+
+    document.getElementById('txCategory').addEventListener('change', (e) => {
+      const cat = CATEGORY_MAP[e.target.value];
+      if (cat && !document.getElementById('txEditId').value) {
+        document.getElementById('txRecurring').checked = cat.defaultRecurring;
+        document.getElementById('txNote').placeholder = cat.placeholderNote;
+      }
+    });
+
+    document.querySelectorAll('.preset-amt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const addVal = Number(btn.getAttribute('data-preset')) || 0;
+        const amtInput = document.getElementById('txAmount');
+        amtInput.value = (Number(amtInput.value) || 0) + addVal;
+      });
+    });
+
+    document.getElementById('txForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('txEditId').value || null;
+      const category = document.getElementById('txCategory').value;
+      const amount = Number(document.getElementById('txAmount').value);
+      const dateVal = document.getElementById('txDate').value;
+      const recurring = document.getElementById('txRecurring').checked;
+      const note = document.getElementById('txNote').value.trim();
+
+      if (!amount || amount <= 0) {
+        showToast('Please enter a valid INR amount greater than ₹0.', 'error');
+        return;
+      }
+
+      const monthKey = (dateVal && dateVal.length >= 7) ? dateVal.slice(0, 7) : selectedMonth;
+      selectedMonth = monthKey;
+
+      await saveEntry({ category, amount, date: dateVal, monthKey, recurring, note }, editId);
+      closeTransactionModal();
+    });
+
+    // Month Switcher & Action Buttons
+    document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      selectedMonth = shiftMonth(selectedMonth, -1);
+      renderApp();
+    });
+    document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      selectedMonth = shiftMonth(selectedMonth, 1);
+      renderApp();
+    });
+    document.getElementById('monthPickerInput').addEventListener('change', (e) => {
+      if (e.target.value) {
+        selectedMonth = e.target.value;
+        renderApp();
+      }
+    });
+    document.getElementById('filterCategorySelect').addEventListener('change', (e) => {
+      filterCategory = e.target.value;
+      renderTransactionsList(allEntries.filter(item => item.monthKey === selectedMonth));
+      if (window.lucide) lucide.createIcons();
+    });
+    document.getElementById('carryForwardBtn').addEventListener('click', copyFixedFromPreviousMonth);
+    document.getElementById('seedSampleBtn').addEventListener('click', seedSampleMonthPlan);
+
+    // User Dropdown & CSV Export
+    document.getElementById('userMenuBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('userDropdown').classList.toggle('hidden');
+    });
+    document.addEventListener('click', () => {
+      const dd = document.getElementById('userDropdown');
+      if (dd && !dd.classList.contains('hidden')) dd.classList.add('hidden');
+    });
+
+    function exportEntriesToCSV(entriesList, filename) {
+      const headers = ['Date', 'Month', 'Category', 'Type', 'Amount (INR)', 'Fixed/Recurring', 'Note'];
+      const rows = entriesList.map(item => {
+        const cat = CATEGORY_MAP[item.category] || { label: item.category, group: 'expense' };
+        return [
+          item.date || '',
+          item.monthKey || '',
+          cat.label,
+          cat.group,
+          Number(item.amount) || 0,
+          item.recurring ? 'Yes' : 'No',
+          `"${String(item.note || '').replace(/"/g, '""')}"`
+        ].join(',');
+      });
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${filename}`, 'success');
+    }
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const monthRows = allEntries.filter(e => e.monthKey === selectedMonth);
+      exportEntriesToCSV(monthRows, `RupeeFlow_${selectedMonth}.csv`);
+    });
+
+    document.getElementById('exportAllCsvBtn').addEventListener('click', () => {
+      exportEntriesToCSV(allEntries, `RupeeFlow_All_Months.csv`);
+    });
+
+    // =========================================================================
+    // 7. GOOGLE DRIVE MODAL & MANUAL JSON BACKUP HANDLERS
+    // =========================================================================
+    function openDriveSetupModal() {
+      const modal = document.getElementById('driveSetupModal');
+      document.getElementById('googleClientIdInput').value = googleClientId;
+      const originLabel = window.location.origin && window.location.origin !== 'null'
+        ? window.location.origin
+        : window.location.protocol + '//';
+      document.getElementById('currentOriginDisplay').textContent = originLabel;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeDriveSetupModal() {
+      const modal = document.getElementById('driveSetupModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('driveSyncBadgeBtn').addEventListener('click', openDriveSetupModal);
+    document.getElementById('openDriveSettingsMenuBtn').addEventListener('click', () => {
+      document.getElementById('userDropdown').classList.add('hidden');
+      openDriveSetupModal();
+    });
+    document.getElementById('closeDriveModalBtn').addEventListener('click', closeDriveSetupModal);
+
+    document.getElementById('driveConfigForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = document.getElementById('googleClientIdInput').value.trim();
+      if (!val) {
+        showToast('Please enter a valid Google OAuth Client ID.', 'error');
+        return;
+      }
+      googleClientId = val;
+      localStorage.setItem(STORAGE_KEYS.CLIENT_ID, googleClientId);
+      document.getElementById('authClientIdInput').value = googleClientId;
+      closeDriveSetupModal();
+
+      if (window.location.protocol === 'file:') {
+        showToast('Client ID saved. Open from your GitHub Pages URL to sign in with Google Drive.', 'info');
+        return;
+      }
+
+      const client = initGoogleTokenClient(() => loadFromGoogleDrive(false));
+      if (client) {
+        client.requestAccessToken({ prompt: 'consent' });
+      }
+    });
+
+    document.getElementById('syncNowHeaderBtn').addEventListener('click', () => {
+      if (autoDownloadJson) {
+        triggerJsonFileDownload();
+      }
+      if (!googleClientId || window.location.protocol === 'file:') {
+        openDriveSetupModal();
+        return;
+      }
+      loadFromGoogleDrive(true);
+    });
+
+    document.getElementById('driveManualPullBtn').addEventListener('click', () => {
+      closeDriveSetupModal();
+      if (autoDownloadJson) {
+        triggerJsonFileDownload();
+      }
+      if (window.location.protocol === 'file:' || !googleClientId) {
+        showToast('Downloaded RupeeFlow_Data.json locally.', 'success');
+        return;
+      }
+      loadFromGoogleDrive(true);
+    });
+
+    // Manual JSON Export / Import Fallback
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      triggerJsonFileDownload();
+      showToast(`Downloaded ${DRIVE_FILE_NAME} backup file!`, 'success');
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const importedEntries = Array.isArray(parsed) ? parsed : (parsed.entries || []);
+        if (!Array.isArray(importedEntries)) {
+          throw new Error('Invalid backup file format.');
+        }
+        allEntries = importedEntries;
+        renderApp();
+        await saveToGoogleDrive(true);
+        showToast(`Restored ${allEntries.length} entries & synced to Drive!`, 'success');
+        closeDriveSetupModal();
+      } catch (err) {
+        showToast('Could not read JSON backup file: ' + err.message, 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('installAppMenuBtn').addEventListener('click', () => {
+      document.getElementById('userDropdown').classList.add('hidden');
+      handleInstallButtonClick();
+    });
+
+    // =========================================================================
+    // 8. PROGRESSIVE WEB APP (MANIFEST, SERVICE WORKER & INSTALL PROMPT)
+    // =========================================================================
+    let deferredInstallPrompt = null;
+
+    function setupPWA() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#4f46e5"/>
+            <stop offset="100%" stop-color="#3730a3"/>
+          </linearGradient>
+        </defs>
+        <rect width="512" height="512" rx="112" fill="url(#g)"/>
+        <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="290">₹</text>
+      </svg>`;
+      const iconDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgIcon)}`;
+
+      const appleIconEl = document.getElementById('appleTouchIcon');
+      if (appleIconEl) appleIconEl.href = iconDataUrl;
+
+      const manifest = {
+        name: "RupeeFlow — Monthly Finance Tracker",
+        short_name: "RupeeFlow",
+        description: "Monthly INR personal finance tracker for Salary, Loan EMI, Rent, Emergency Fund, SIPs, Grocery & Insurance.",
+        start_url: window.location.href,
+        display: "standalone",
+        background_color: "#f8fafc",
+        theme_color: "#4f46e5",
+        orientation: "portrait-primary",
+        icons: [
+          {
+            src: iconDataUrl,
+            sizes: "192x192",
+            type: "image/svg+xml",
+            purpose: "any maskable"
+          },
+          {
+            src: iconDataUrl,
+            sizes: "512x512",
+            type: "image/svg+xml",
+            purpose: "any maskable"
+          }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestUrl = URL.createObjectURL(manifestBlob);
+      const manifestLink = document.getElementById('pwaManifestLink');
+      if (manifestLink) manifestLink.href = manifestUrl;
+
+      if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+        const swCode = `
+          const CACHE_NAME = 'rupeeflow-shell-v1';
+          self.addEventListener('install', (event) => {
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(self.clients.claim());
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              fetch(event.request)
+                .then((res) => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                  return res;
+                })
+                .catch(() => caches.match(event.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const nativeSection = document.getElementById('nativePromptSection');
+        if (nativeSection) nativeSection.classList.remove('hidden');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        document.getElementById('installGuideModal').classList.add('hidden');
+        document.getElementById('installGuideModal').classList.remove('flex');
+        showToast("RupeeFlow installed! Launch it from your Home Screen or Apps menu.", "success");
+      });
+    }
+
+    async function handleInstallButtonClick() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') {
+          deferredInstallPrompt = null;
+        }
+        return;
+      }
+      const modal = document.getElementById('installGuideModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.getElementById('installAppHeaderBtn').addEventListener('click', handleInstallButtonClick);
+    document.getElementById('triggerNativeInstallBtn').addEventListener('click', handleInstallButtonClick);
+    document.getElementById('closeInstallGuideBtn').addEventListener('click', () => {
+      document.getElementById('installGuideModal').classList.add('hidden');
+      document.getElementById('installGuideModal').classList.remove('flex');
+    });
+    document.getElementById('doneInstallGuideBtn').addEventListener('click', () => {
+      document.getElementById('installGuideModal').classList.add('hidden');
+      document.getElementById('installGuideModal').classList.remove('flex');
+    });
+
+    // Start App
+    setupPWA();
+    lucide.createIcons();
+    initApp();
+  </script>
+</body>
+</html>
